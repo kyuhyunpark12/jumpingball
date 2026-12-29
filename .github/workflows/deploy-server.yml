@@ -1,0 +1,58 @@
+# Deploys the ranking server when server/ changes on main (for example when a PR is merged).
+# Needs two repository secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. No secret values live in this repo.
+name: deploy-server
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', '.github/workflows/deploy-server.yml']
+  workflow_dispatch:
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  HEALTH_URL: https://jumpingball-api.kyuhyun-park1203.workers.dev/v1/health
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      # a failing test stops here: nothing is migrated or deployed
+      - run: npm test
+      - name: Apply D1 migrations
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: server
+          packageManager: npm
+          command: d1 migrations apply jumpingball --remote
+      - name: Deploy the Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: server
+          packageManager: npm
+          command: deploy
+      - name: Check the live server runs this generator version
+        run: |
+          want=$(node --input-type=module -e "import('./src/shared/game.js').then(m=>console.log(m.GEN_VER_ID))")
+          for i in 1 2 3 4 5 6; do
+            got=$(curl -fsS "$HEALTH_URL" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).genVersion)}catch(e){console.log('')}})") || got=''
+            echo "want genVersion $want, live $got"
+            [ "$got" = "$want" ] && exit 0
+            sleep 10
+          done
+          exit 1
