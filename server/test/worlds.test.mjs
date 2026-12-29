@@ -1,4 +1,4 @@
-// 0.9.4 worlds: the jelly block (J) bounces higher, the firefly block (F) goes out and comes back.
+// 0.9.4 worlds and 0.9.5 blocks: the jelly block (J) bounces higher, the firefly block (F) goes out and comes back.
 // Clears on maps with them are replayed with the same physics the phones run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,6 +17,27 @@ test('jelly bounces higher than a plain block', () => {
   assert.ok(jelly > plain + 1.2, `jelly ${jelly} plain ${plain}`);
 });
 
+test('honey bounces lower, a bubble throws you up once and comes back, wind lifts you', () => {
+  const peak = (m, ticks = 240 * 3) => { const st = TT.load({ m }); let top = 99; for (let i = 0; i < ticks && st.play; i++) { TT.step(st, 1 / 240, 0); if (i > 120 && st.y < top) top = st.y; } return { top, st }; };
+  const plain = peak(['*....', '..S..', '.....', '.....', '.....', '.....', '.....', '.....', '..#..', '#####']).top;
+  const honey = peak(['*....', '..S..', '.....', '.....', '.....', '.....', '.....', '.....', '..H..', '#####']).top;
+  assert.ok(honey > plain + 1, `honey ${honey} plain ${plain}`);
+  const b = TT.load({ m: ['*......', '...S...', '.......', '.......', '.......', '...O...', '.......', '.......', '.......', '#######'] });
+  let pops = 0; for (let i = 0; i < 240 * 4 && b.play; i++) { TT.step(b, 1 / 240, 0); pops += b.ev.filter(e => e === 'bubble').length; b.ev.length = 0; }
+  assert.ok(pops >= 1 && pops <= 3, 'bubble pops ' + pops);
+  const w = peak(['*....', '.....', '.....', '..U..', '..U..', '..U..', '..U..', '..S..', '.....', '#####'], 240).top;
+  assert.ok(w < 3.5, 'wind lifts to ' + w);
+});
+
+test('a cloud holds you from above and lets you through from below', () => {
+  const st = TT.load({ m: ['*....', '.....', '..S..', '.....', '.----', '.....', '.....', '.....', '#####'] });
+  let lowest = 0; for (let i = 0; i < 240 * 2 && st.play; i++) { TT.step(st, 1 / 240, 0); lowest = Math.max(lowest, st.y); }
+  assert.ok(lowest < 4.1, 'stood on the cloud ' + lowest);
+  const up = TT.load({ m: ['*....', '.....', '.....', '.----', '.....', '..S..', '#####'] });
+  let top = 99; for (let i = 0; i < 240 * 2 && up.play; i++) { TT.step(up, 1 / 240, 0); top = Math.min(top, up.y); }
+  assert.ok(top < 3.5, 'went up through the cloud ' + top);
+});
+
 test('firefly block goes out and lights again, never inside the ball', () => {
   const st = TT.load({ m: ['......*', '.S.....', '.......', 'FFFFFFF', '.......'] });
   const seen = new Set();
@@ -24,7 +45,7 @@ test('firefly block goes out and lights again, never inside the ball', () => {
   assert.ok(seen.has('F') && seen.has('f'));
 });
 
-for (const key of ['s6', 's17']) {
+for (const key of ['s8', 's17', 's25']) {
   test(`a clear on ${key} is replayed and verified`, async () => {
     const f = await fixture(key);
     const p = await S.player('hashWORLD' + key.padEnd(4, '0'));

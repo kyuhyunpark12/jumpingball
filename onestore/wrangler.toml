@@ -1,0 +1,8 @@
+# 점핑볼 ONE store web build: static files only, no server code.
+# Deploy: npx wrangler deploy (dist is already built; rebuild with node build.mjs from the shared folder)  ->  https://jumpingball-onestore.<account>.workers.dev
+name = "jumpingball-onestore"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./dist"
+not_found_handling = "404-page"

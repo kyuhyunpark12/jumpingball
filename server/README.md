@@ -2,6 +2,12 @@
 
 판별 순위 API(Cloudflare Workers + D1)와 플레이 기록 수집(Queue → BigQuery). 설계는 「점핑볼 서버 설계」 문서를 따름.
 
+## 0.9.5 (난이도 계단, 새 블록)
+
+- 물리에 꿀(`H`, 1.3칸만 튐), 구름(`-`, 위에서만 밟힘), 비눗방울(`O`, 닿으면 3.2칸 위로, 2초 뒤 다시 생김), 바람 기둥(`U`, 안에서 위로 떠오름, 최대 초속 7칸) 추가. 기존 블록 동작은 그대로라 오늘의 맵 12개 해시는 0.9.4와 같음.
+- 1~30판 전부 새 맵. 생성기 버전 7: 판 번호마다 쓸 수 있는 블록이 정해짐(`TT.ORDER`, `TT.plan`).
+- 테스트 37개.
+
 ## 0.9.4 (두 월드)
 
 - 물리에 젤리 블록(`J`, 밟으면 4.3칸 튐)과 반딧불 블록(`F`, 게임 시간 2.4초마다 1.6초 켜지고 0.8초 꺼짐, 공이 있는 자리엔 안 켜짐)이 추가됨. 기존 블록 동작은 그대로라 오늘의 맵 12개는 해시·재생 결과가 0.9.3과 같음.
@@ -20,8 +26,9 @@
 | `src/boards.js` | 상위 N, 내 등수(10점 구간 집계), 내 주변 |
 | `src/events.js`, `src/bq.js` | 이벤트 검사, 중복 방지 id, Queue 소비자, BigQuery insertAll, 탈퇴자 삭제 |
 | `src/shared/game.js` | **자동 생성.** 프로토타입의 물리와 맵 생성기 코드를 그대로 뽑은 것 |
-| `src/shared/ref_hashes.js` | **자동 생성.** node와 Chromium에서 같게 나온 v6 맵 해시(31~200판, 오늘의 맵 12개, 1~30판) |
+| `src/shared/ref_hashes.js` | **자동 생성.** node와 Chromium에서 같게 나온 v7 맵 해시(31~200판, 오늘의 맵 12개, 1~30판) |
 | `migrations/0001_init.sql` | D1 테이블 6개 |
+| `migrations/0004_curve.sql` | 0.9.5: 같은 이유로 1~30판·생성 판 저장 맵을 다시 지움 |
 | `migrations/0003_worlds.sql` | 0.9.4: 1~30판·생성 판 저장 맵을 지워서 새 게임 코드로 다시 만들게 함 (오늘의 맵·기록은 그대로) |
 | `bigquery/setup.sql`, `schema.json` | 이벤트 테이블(날짜 분할, 180일), 대시보드용 `events_flat` 뷰(중복 제거) |
 | `scripts/vendor.mjs` | 프로토타입 HTML에서 `game.js`, `ref_hashes.js`를 다시 만듦 |
@@ -37,7 +44,7 @@
 |---|---|---|
 | `POST /v1/session` | `hash`(getUserKeyForGame), `appVersion`, `os` | `token`, `nick`, `listed`, `serverTime`, `dailyKey`, `physVersion`, `genVersion` |
 | `GET /v1/stages/{key}` | | `mapHash`, `par`, `stars`, `max`, `genVersion` |
-| `POST /v1/runs` | `stage`, `mapHash`(또는 `mh`), 31판부터 `genVersion`(또는 `gv`, 지금 6) | `runId`, `startedAt` |
+| `POST /v1/runs` | `stage`, `mapHash`(또는 `mh`), 31판부터 `genVersion`(또는 `gv`, 지금 7) | `runId`, `startedAt` |
 | `POST /v1/runs/{runId}/finish` | `result`(clear·fail·quit), `t`, `got`, `deaths`, `inputs` | `status`, `score`, `starPts`, `bonus`, `best`, `improved`, `rank`, `of`, `pct`, `top`, `around`, `total`, `verified` |
 | `GET /v1/boards/{key}?top=3&around=2` | | `top`, `me`, `around`, `of`, `pct`, `asOf` |
 | `POST /v1/events` | `events[]`(최대 200개, 64KB), `appVersion`, `os` | 202 `accepted`, `dropped` |
@@ -62,7 +69,7 @@
 - 상위 100위와 오늘의 스테이지 입력 기록은 R2에 보관. 최고점이 아닌 기록은 30일 뒤 삭제.
 - 토스 검증 전(토스 API가 막혔을 때) 유저는 플레이와 기록은 되고 순위에만 안 보임. 다음 세션에서 검증되면 바로 올라감.
 - 횟수 제한: 세션 IP당 분당 10, 판 시작 유저당 분당 20, 이벤트 묶음 분당 30, 조회 분당 120.
-- 31판부터는 생성기 버전이 6이 아니거나 맵 해시가 다르면 시작을 거부. 서버가 만든 맵이 참조 해시와 다르면 저장 자체를 안 함.
+- 31판부터는 생성기 버전이 7이 아니거나 맵 해시가 다르면 시작을 거부. 서버가 만든 맵이 참조 해시와 다르면 저장 자체를 안 함.
 - 같은 점수는 시간이 짧은 쪽, 그다음 먼저 낸 쪽이 위.
 
 ## 로컬 실행과 테스트
@@ -77,7 +84,7 @@ node scripts/check-hashes.mjs 31 200
 게임이 바뀌면(물리, 맵, 생성기) 먼저 다시 뽑기:
 
 ```sh
-node scripts/vendor.mjs path/to/prototype/index.html path/to/map_hashes_v6.json
+node scripts/vendor.mjs path/to/prototype/index.html path/to/map_hashes_v7.json
 npm test
 ```
 
