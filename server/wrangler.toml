@@ -1,0 +1,68 @@
+# 점핑볼 server. Fill the ids marked TODO after creating the resources (see README). No secrets in this file.
+name = "jumpingball-api"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+[limits]
+cpu_ms = 30000            # generated stages take up to ~3 s of CPU once each; needs the paid Workers plan
+
+[vars]
+APP_NAME = "jumpingball"           # Apps in Toss mini-app name (confirmed Dec 29); allowed origins are derived from it
+TOSS_VERIFY = "live"              # live | stub (local only)
+BQ_PROJECT = "jumpingball-519206"
+BQ_DATASET = "jumpingball"
+BQ_TABLE = "events"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jumpingball"
+database_id = "657c9820-1e04-4cdc-b3cc-ae7416ba5d1b"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "INPUTS"
+bucket_name = "jumpingball-inputs"
+
+[[queues.producers]]
+binding = "EVENTS_Q"
+queue = "jumpingball-events"
+
+[[queues.consumers]]
+queue = "jumpingball-events"
+max_batch_size = 100
+max_batch_timeout = 10
+max_retries = 10
+dead_letter_queue = "jumpingball-events-dlq"
+
+[[mtls_certificates]]
+binding = "TOSS_MTLS"
+certificate_id = "022bf5c1-288a-474f-ac62-4175cd5f0ec0"   # from: wrangler mtls-certificate upload --cert toss.pem --key toss.key --name toss
+
+[[ratelimits]]
+name = "RL_SESSION"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "RL_START"
+namespace_id = "1002"
+simple = { limit = 20, period = 60 }
+
+[[ratelimits]]
+name = "RL_EVENTS"
+namespace_id = "1003"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "RL_READ"
+namespace_id = "1004"
+simple = { limit = 120, period = 60 }
+
+[triggers]
+crons = ["*/15 * * * *", "17 18 * * *"]
+
+# secrets (set with `wrangler secret put NAME`, never in this file):
+#   TOKEN_SECRET  random 32+ bytes, signs session tokens
+#   HASH_SECRET   random 32+ bytes, HMAC for the Toss user hash
+#   BQ_SA_KEY     the BigQuery service account JSON key
+#   ADMIN_TOKEN   random, for /v1/admin/*

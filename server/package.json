@@ -1,0 +1,17 @@
+{
+  "name": "jumpingball-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "seed": "node scripts/seed.mjs",
+    "dev": "wrangler dev --local",
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
+    "load": "node scripts/loadtest.mjs"
+  },
+  "devDependencies": {
+    "miniflare": "^4.20260730.0",
+    "wrangler": "^4.177.0"
+  }
+}

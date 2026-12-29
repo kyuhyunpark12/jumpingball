@@ -1,0 +1,9 @@
+node_modules/
+dist/
+test/.cache/
+.wrangler/
+*.sql.local
+seed.sql
+service-account.json
+*.pem
+*.key

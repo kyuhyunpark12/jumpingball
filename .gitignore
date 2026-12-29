@@ -1,0 +1,8 @@
+# Created: 2026-12-29 21:34
+node_modules/
+.wrangler/
+.dev.vars
+*.pem
+*.key
+seed.sql
+wrangler.toml.bak
