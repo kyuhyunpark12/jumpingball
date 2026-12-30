@@ -15,20 +15,19 @@ let save={best:{},stars:{},daily:{},sound:true,all:false};
 try{
   const s=JSON.parse(localStorage.getItem('tongtong-v2')||'null');
   if(s)save=Object.assign(save,s);
-  else{const o=JSON.parse(localStorage.getItem('tongtong-v1')||'null');if(o){if(o.coin)save.coin=o.coin;if(o.sound===false)save.sound=false;}}
+  else{const o=JSON.parse(localStorage.getItem('tongtong-v1')||'null');if(o){if(o.sound===false)save.sound=false;}}
 }catch(e){}
-/* two tabs on one device share this storage: keep the best records of both, and take coins from the latest write */
+/* two tabs on one device share this storage: keep the best records of both, and take lives from the latest write */
 function stored(){try{return JSON.parse(localStorage.getItem('tongtong-v2')||'null');}catch(e){return null;}}
 function mergeRec(o){
   if(!o)return;
   for(const k of ['best','daily'])for(const i in (o[k]||{})){const v=o[k][i];if(typeof v==='number'&&(save[k][i]==null||v<save[k][i]))save[k][i]=v;}
   for(const i in (o.stars||{}))if((o.stars[i]||0)>(save.stars[i]||0))save.stars[i]=o.stars[i];
   if(o.score){save.score=save.score||{};for(const i in o.score)if(typeof o.score[i]==='number'&&!(save.score[i]>=o.score[i]))save.score[i]=o.score[i];}
-  if(o.inv&&save.inv)for(const d in o.inv){const a=save.inv[d]=save.inv[d]||[];for(const f of o.inv[d]||[])if(a.indexOf(f)<0)a.push(f);}
 }
-function syncCoin(){const o=stored();if(o&&o.coin&&typeof o.coin.n==='number'&&typeof o.coin.t==='number'&&(o.coin.u||0)>=(save.coin&&save.coin.u||0))save.coin={n:o.coin.n,t:o.coin.t,u:o.coin.u||0};}
-function stamp(){save.coin.u=Math.max(Date.now(),(save.coin.u||0)+1);}
-function persist(fresh){try{if(!fresh){const o=stored();mergeRec(o);if(o&&o.coin&&typeof o.coin.n==='number'&&(o.coin.u||0)>(save.coin&&save.coin.u||0))save.coin={n:o.coin.n,t:o.coin.t,u:o.coin.u};}localStorage.setItem('tongtong-v2',JSON.stringify(save));}catch(e){}}
+function syncLife(){const o=stored();if(o&&o.life&&typeof o.life.n==='number'&&typeof o.life.t==='number'&&(o.life.u||0)>=(save.life&&save.life.u||0))save.life={n:o.life.n,t:o.life.t,u:o.life.u||0};}
+function stamp(){save.life.u=Math.max(Date.now(),(save.life.u||0)+1);}
+function persist(fresh){try{if(!fresh){const o=stored();mergeRec(o);if(o&&o.life&&typeof o.life.n==='number'&&(o.life.u||0)>(save.life&&save.life.u||0))save.life={n:o.life.n,t:o.life.t,u:o.life.u};}localStorage.setItem('tongtong-v2',JSON.stringify(save));}catch(e){}}
 
 /* sound: small synthesized blips */
 let ac=null;
@@ -128,7 +127,7 @@ function genDef(i){
   return genCache[n]||TT.LV[TT.LV.length-1];
 }
 
-if(JBNet.cfg.devTools===false)['bCoin0','bCoinF','bAll'].forEach(id=>{const b=$(id);if(b){b.hidden=true;b.style.display='none';}});
+if(JBNet.cfg.devTools===false)['bLife0','bLifeF','bAll'].forEach(id=>{const b=$(id);if(b){b.hidden=true;b.style.display='none';}});
 /* for a server and for tests: the generator version and a map's hash */
 window.JB={genVer:GEN_VER,mapHash:TT.mapHash,genMap(n){const it=genJob(n);let r;do{r=it.next();}while(!r.done);return r.value;},dailyHash(){return TT.mapHash(dailyDef().m);},stageHash(i){return TT.mapHash(defOf(i).m);},bg(n){if(genCache[n]||genRun)return false;genRun={n,it:genJob(n)};setTimeout(genWork,0);return true;},cached(n){return genCache[n]?genCache[n].h:null;}};
 function unlocked(i){return i<=0||save.all||save.best[i-1]!=null;}
@@ -138,7 +137,7 @@ const TIPS=[['x','금 간 블록: 밟으면 곧 부서져'],['A','가시 블록:
   ['>','화살표: 지나가면 그쪽으로 날아가'],['<','화살표: 지나가면 그쪽으로 날아가'],['H','꿀 블록: 낮게 튀어'],['B','파란 블록: 밟으면 옆으로 날아가'],['-','구름: 아래서는 지나가고 위에서는 밟혀'],['O','비눗방울: 닿으면 위로 튕겨'],['U','바람 기둥: 안에 있으면 떠올라']];
 function start(i,free){
   cur=i;deaths=0;scr='game';clearTimeout(autoT);closeAll();
-  TTLog.ev('stage_start',{stage:i<0?0:i+1,gv:GEN_VER,mh:TT.mapHash(defOf(i).m),coin:save.coin&&save.coin.n,free:!!free,speed:spd()});
+  TTLog.ev('stage_start',{stage:i<0?0:i+1,gv:GEN_VER,mh:TT.mapHash(defOf(i).m),life:costs(i)?save.life.n:null,free:!!free,speed:spd()});
   $('home').classList.remove('show');$('menu').classList.remove('show');$('mui').classList.remove('show');$('setting').classList.remove('show');$('clear').classList.remove('show');
   $('sn').textContent=i<0?'TODAY '+dPx:'STAGE '+(i+1);
   const th=themeOf(i);setTheme(th.w,th.p);const nn=i+1;
@@ -152,20 +151,20 @@ function start(i,free){
   if(i>=0)genPrep(i+1);
   ++runSeq;runP=JBNet.on?JBNet.startRun(JBNet.stageKey(i<0?0:i+1,dYmd),TT.mapHash(defOf(i).m),GEN_VER):null;
 }
-function retry(){rec={ticks:0,d:[],dir:0};st=TT.load(defOf(cur));vis(st);parts=[];deadT=0;winT=0;cnt=null;camSnap=true;hud();}
-/* pause: the game stays behind a small menu with continue, coins, today's stage and settings */
+function retry(){att=null;if(save.att){save.att=null;persist();}rec={ticks:0,d:[],dir:0};st=TT.load(defOf(cur));vis(st);parts=[];deadT=0;winT=0;cnt=null;camSnap=true;hud();}
+/* pause: the game stays behind a small menu with continue, lives, today's stage and settings */
 let autoT=0,autoAt=0;const AUTO_MS=4500;
 function menu(){clearTimeout(autoT);autoAt=0;releaseAll();if(scr==='game'&&paused())TTLog.ev('stage_pause',{stage:cur<0?0:cur+1,t:+st.t.toFixed(2)});scr='menu';conf=[];$('clear').classList.remove('show');buildMenu();$('mui').classList.add('show');}
 function paused(){return st&&cur>=0&&st.play&&!st.win;}
 function resume(){if(paused()){TTLog.ev('stage_resume',{stage:cur<0?0:cur+1,t:+st.t.toFixed(2)});scr='game';$('mui').classList.remove('show');}else play(cur>=0&&st?(st.win?cur+1:cur):curIdx());}
-function leaveStage(){if(st&&st.play&&!st.win){TTLog.ev('stage_quit',{stage:cur<0?0:cur+1,t:+st.t.toFixed(2),deaths});if(runP){const p=runP;runP=null;p.then(r=>r&&JBNet.finish(r,{result:'quit',deaths}));}}}
+function leaveStage(){if(st&&st.play&&!st.win){if(st.started&&costs(cur))loseLife('quit',cur<0?0:cur+1);TTLog.ev('stage_quit',{stage:cur<0?0:cur+1,t:+st.t.toFixed(2),deaths});if(runP){const p=runP;runP=null;p.then(r=>r&&JBNet.finish(r,{result:'quit',deaths}));}}}
 
 function hud(){
   if(!st)return;
   $('iStarN').textContent=st.got+'/'+st.stars.length;
   $('iTime').textContent=st.t.toFixed(2);
   $('iDeath').textContent=deaths;
-  const paid=cur<0||cur>=FREE;$('iCoinW').hidden=!paid;if(paid)$('iCoin').textContent=save.coin.n;
+  const paid=costs(cur);$('iLifeW').hidden=!paid;if(paid)$('iLife').textContent=save.life.n;
 }
 function fmt(t){return t==null?'-':t.toFixed(2);}
 function buildMenu(){
@@ -207,7 +206,7 @@ addEventListener('keydown',e=>{
   const k=e.key;
   if(k==='ArrowLeft'||k==='a'||k==='A'){keys.L=true;keys.last=-1;initAudio();}
   else if(k==='ArrowRight'||k==='d'||k==='D'){keys.R=true;keys.last=1;initAudio();}
-  else if((k==='r'||k==='R')&&scr==='game'){if(st)TTLog.ev('stage_retry',{stage:cur<0?0:cur+1,t:+st.t.toFixed(2)});deaths++;retry();}
+  else if((k==='r'||k==='R')&&scr==='game')manualRetry();
   else if(scr==='home'){if(k==='Enter')($('hCont').hidden?$('hNew'):$('hCont')).click();}
   else if(k==='Escape'){if(scr==='menu')resume();else menu();}
   else if(k==='Enter'&&scr==='clear')next();
@@ -222,7 +221,8 @@ $('bMenu').addEventListener('click',menu);
 function shown(id){return $(id).classList.contains('show');}
 function onBack(){
   if(shown('quit')){$('quit').classList.remove('show');return;}
-  if(['nocoin','invite','ad','setting'].some(shown)){if(shown('ad'))$('adClose').click();closeAll();return;}
+  if(shown('nolife')){$('nlWait').click();return;}
+  if(shown('setting')){closeAll();return;}
   if(scr==='game'||scr==='clear'){menu();return;}
   if(scr==='menu'){leaveStage();home();return;}
   $('quit').classList.add('show');
@@ -230,7 +230,15 @@ function onBack(){
 $('qStay').addEventListener('click',()=>$('quit').classList.remove('show'));
 $('qExit').addEventListener('click',()=>{$('quit').classList.remove('show');persist();TTLog.ev('app_exit',{stage:curIdx()+1});TTLog.flush();JBNet.Toss.close();});
 JBNet.Toss.onBack(onBack);
-$('bRetry').addEventListener('click',()=>{if(st&&!st.win){TTLog.ev('stage_retry',{stage:cur<0?0:cur+1,t:+st.t.toFixed(2)});deaths++;retry();}});
+/* retry by hand: free before the ball moves; after that it is a miss and costs a life where lives count */
+function manualRetry(){
+  if(!st||st.win||shown('nolife'))return;
+  if(st.dead){if(deadT>0){deadT=0;deaths++;afterMiss();}return;}
+  if(!st.started){retry();return;}
+  TTLog.ev('stage_retry',{stage:cur<0?0:cur+1,t:+st.t.toFixed(2)});deaths++;
+  if(costs(cur))loseLife('retry',cur<0?0:cur+1);afterMiss();
+}
+$('bRetry').addEventListener('click',manualRetry);
 $('daily').addEventListener('click',()=>{if(cur>=0)leaveStage();play(-1);});
 $('bGo').addEventListener('click',resume);
 $('bMain').addEventListener('click',()=>{leaveStage();home();});
@@ -260,7 +268,7 @@ $('hNew').addEventListener('click',()=>{
   }
   clearTimeout(newArm);newArm=0;
   TTLog.ev('main_choice',{choice:i>0?'restart':'start',from:i+1});
-  if(i>0){save.best={};save.stars={};persist(true);} // stage progress only: coins, best scores and today's stage stay
+  if(i>0){save.best={};save.stars={};persist(true);} // stage progress only: lives, best scores and today's stage stay
   play(0);
 });
 function loadHome(){
@@ -293,7 +301,7 @@ $('bAll').addEventListener('click',()=>{const i=cur>=0?cur:curIdx();if(save.best
 $('bSound').addEventListener('click',()=>{save.sound=!save.sound;persist();buildMenu();if(save.sound)initAudio();else bgmStop();});
 $('bVib').addEventListener('click',()=>{save.vib=save.vib===false;persist();buildMenu();if(save.vib!==false)JBNet.Toss.haptic('tap');});
 $('bReset').addEventListener('click',()=>{save.best={};save.stars={};save.daily={};persist(true);buildMenu();toast('기록 지움');});
-addEventListener('storage',e=>{if(e.key!=='tongtong-v2')return;const o=stored();if(!o)return;mergeRec(o);syncCoin();coinUI();if(scr==='menu')buildMenu();});
+addEventListener('storage',e=>{if(e.key!=='tongtong-v2')return;const o=stored();if(!o)return;mergeRec(o);syncLife();lifeUI();if(scr==='menu')buildMenu();});
 function next(){clearTimeout(autoT);autoAt=0;if(cur>=0)play(cur+1);else play(curIdx());}
 $('bNext').addEventListener('click',next);
 $('bAgain').addEventListener('click',()=>{clearTimeout(autoT);autoAt=0;play(cur);});
@@ -364,30 +372,48 @@ let toastT=0;
 function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1800);}
 
 
-/* play coins: one per run, refill over time, extra from ads and invites */
-const MAXC=5,INT=4*60*1000;
-if(!save.coin||typeof save.coin.n!=='number')save.coin={n:MAXC,t:Date.now()};
-if(!save.inv||typeof save.inv!=='object')save.inv={};
-for(const k in save.inv)if(k!==dKey)delete save.inv[k];
-function coinTick(){
-  const c=save.coin,now=Date.now();
-  if(!(c.t<=now))c.t=now;
-  if(c.n>=MAXC){c.t=now;return;}
-  const k=Math.floor((now-c.t)/INT);
-  if(k>0){TTLog.ev('coin_refill',{n:Math.min(MAXC,c.n+k)-c.n});c.n=Math.min(MAXC,c.n+k);c.t=c.n>=MAXC?now:c.t+k*INT;stamp();persist();}
+/* lives: from stage 5 on (and today's stage) a miss costs one life. Stages 1 to 4 are practice and cost nothing.
+   Lives come back one at a time while the game is closed too, up to the most you can hold.
+   A miss is: the ball dies, R / the retry button after the ball has moved, or leaving a stage you were playing.
+   An attempt that was under way when the app went away counts as a miss the next time it opens. */
+const LMAX=Math.max(1,JBNet.cfg.lifeMax|0||3),LINT=Math.max(1,+JBNet.cfg.lifeMinutes||5)*60000;
+if(!save.life||typeof save.life.n!=='number')save.life={n:LMAX,t:Date.now(),u:0};
+delete save.coin;delete save.inv;
+const FREE=4; // stages 1 to 4 use no lives
+function costs(i){return i<0||i>=FREE;}
+$('howLife').textContent=(FREE+1)+'판부터 MISS 하면 1개 줄어. '+Math.round(LINT/60000)+'분에 1개씩 다시 차 (최대 '+LMAX+'개)';
+function lifeTick(){
+  const c=save.life,now=Date.now();
+  if(!(c.t<=now))c.t=now; // the clock went back: start the wait again from now
+  if(c.n>=LMAX){c.t=now;return;}
+  const k=Math.floor((now-c.t)/LINT);
+  if(k>0){const to=Math.min(LMAX,c.n+k);TTLog.ev('life_refill',{n:to-c.n,to});c.n=to;c.t=c.n>=LMAX?now:c.t+k*LINT;stamp();persist();}
 }
-function nextIn(){const c=save.coin;return c.n>=MAXC?0:Math.max(0,INT-(Date.now()-c.t));}
+function nextIn(){const c=save.life;return c.n>=LMAX?0:Math.max(0,LINT-(Date.now()-c.t));}
 function mmss(ms){const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
-function adBtn(){if(!JBNet.Toss.real)return;const r=JBNet.Toss.adReady();$('ncAd').disabled=!r;$('ncAdT').textContent=r?'광고 보기':'광고 준비 중';}
-function coinUI(){
-  coinTick();if($('nocoin').classList.contains('show'))adBtn();const c=save.coin,txt=c.n+'/'+MAXC,full=c.n>=MAXC;
-  $('cN').textContent=txt;$('cT').textContent=full?'FULL':mmss(nextIn());
-  $('ncNext').textContent=full?'코인 가득':'다음 코인 '+mmss(nextIn());
-  $('ncN').textContent=txt;$('ncBig').classList.toggle('empty',c.n<=0);
-  $('cCoin').textContent='COIN '+txt+(full?'':' NEXT '+mmss(nextIn()));
+let pending=null; // the stage to go back to once a life is back
+function lifeUI(){
+  lifeTick();const c=save.life,txt=c.n+'/'+LMAX,full=c.n>=LMAX;
+  $('lN').textContent=txt;$('lT').textContent=full?'FULL':mmss(nextIn());
+  $('nlNext').textContent=full?'목숨 가득':'다음 목숨 '+mmss(nextIn());
+  $('nlN').textContent=txt;$('nlBig').classList.toggle('empty',c.n<=0);
+  $('cLife').textContent='LIFE '+txt+(full?'':' NEXT '+mmss(nextIn()));
+  // a life came back while the empty popup is open: go straight back to that stage
+  if(c.n>0&&pending!==null&&shown('nolife')){const p=pending;pending=null;closeAll();play(p);}
 }
-let pending=null;
-const FREE=4; // stages 1 to 4 need no coin
+/* one life off for a miss; false when there was none to take */
+function loseLife(why,stage){
+  syncLife();lifeTick();const c=save.life;att=null;save.att=null;
+  if(c.n<=0){persist();return false;}
+  if(c.n>=LMAX)c.t=Date.now();
+  c.n--;stamp();persist();TTLog.ev('life_lose',{n:c.n,why,stage});lifeUI();return true;
+}
+/* marks an attempt as under way once the ball moves, so closing the app mid-attempt still costs the life */
+let att=null;
+function armAttempt(){if(att||!st||!st.started||st.dead||st.win||!costs(cur))return;att={s:cur<0?0:cur+1};save.att=att;persist();}
+function outOfLives(){TTLog.ev('life_empty',{stage:cur<0?0:cur+1});pending=cur;openLife();}
+/* after a miss in a stage that costs lives: the next attempt, or the empty popup */
+function afterMiss(){if(costs(cur)&&save.life.n<=0){outOfLives();return;}retry();}
 /* game speed, like the classic: 1 slowest, 3 normal, 5 fastest. Records and stars count game time, so speed doesn't change them. */
 const SPD=[0,0.6,0.8,1,1.2,1.4];
 function spd(){const v=save.speed;return v>=1&&v<=5?v:3;}
@@ -396,62 +422,16 @@ function setSpeed(v){save.speed=v;persist();TTLog.ev('speed_change',{speed:v,sta
 function cycleSpeed(){setSpeed(spd()%5+1);}
 function play(i){
   initAudio();if(!unlocked(i)){toast('LOCKED');return;}
-  if(i>=0&&i<FREE){start(i,true);return;}
-  syncCoin();coinTick();const c=save.coin;
-  if(c.n<=0){TTLog.ev('coin_empty',{stage:i<0?0:i+1});pending=i;openCoin(true);return;}
-  if(c.n===MAXC)c.t=Date.now();
-  c.n--;stamp();persist();TTLog.ev('coin_spend',{n:c.n});coinUI();start(i);
+  if(!costs(i)){start(i,true);return;}
+  syncLife();lifeTick();
+  if(save.life.n<=0){TTLog.ev('life_empty',{stage:i<0?0:i+1});pending=i;openLife();return;}
+  start(i);
 }
-function openCoin(empty){
-  $('ncTitle').textContent=empty?'코인 없음':'코인 받기';
-  const ad=JBNet.Toss.adOn(),inv=JBNet.Toss.inviteOn();
-  $('ncAd').hidden=!ad;adBtn();$('ncInv').hidden=!inv;$('ncInv').classList.toggle('pri',!ad&&inv);$('ncWait').classList.toggle('pri',!ad&&!inv);$('ncWait').classList.toggle('ghost',ad||inv);
-  coinUI();$('nocoin').classList.add('show');
-}
-function closeAll(){['nocoin','invite','ad','setting','quit'].forEach(id=>$(id).classList.remove('show'));}
-function gain(n,why){
-  TTLog.ev('coin_gain',{n,src:why.indexOf('광고')>=0?'ad':'invite'});
-  syncCoin();save.coin.n+=n;if(save.coin.n>=MAXC)save.coin.t=Date.now();stamp();persist();coinUI();
-  toast('COIN +'+n);SFX.star(3);
-  if(pending!==null){const p=pending;pending=null;closeAll();play(p);}
-}
-$('cPlus').addEventListener('click',()=>{pending=null;openCoin(false);});
-$('ncWait').addEventListener('click',()=>{pending=null;closeAll();});
-let adT=null;
-$('ncAd').addEventListener('click',()=>{
-  TTLog.ev('ad_open');
-  if(JBNet.Toss.real){
-    if(!JBNet.Toss.adReady()){toast('광고 준비 중이야');JBNet.Toss.loadAd();return;}
-    JBNet.Toss.showAd(()=>{TTLog.ev('ad_done');gain(1,'광고 보상');},r=>{if(!r.rewarded){TTLog.ev('ad_abort',{reason:r.reason});toast(r.reason==='closed'?'끝까지 봐야 받아':'광고를 못 불러왔어');}});
-    return;
-  }
-  $('ad').classList.add('show');$('adGet').hidden=true;$('adN').textContent='5';$('adBar').style.width='0%';
-  const t0=performance.now();clearInterval(adT);
-  adT=setInterval(()=>{const e=(performance.now()-t0)/1000;$('adN').textContent=Math.max(0,Math.ceil(5-e));$('adBar').style.width=Math.min(100,e/5*100)+'%';
-    if(e>=5){clearInterval(adT);adT=null;TTLog.ev('ad_done');$('adN').textContent='OK';$('adGet').hidden=false;}},100);
-});
-$('adClose').addEventListener('click',()=>{if(adT){TTLog.ev('ad_abort');clearInterval(adT);adT=null;toast('끝까지 봐야 받아');}$('ad').classList.remove('show');});
-$('adGet').addEventListener('click',()=>{$('ad').classList.remove('show');gain(1,'광고 보상');});
-const FRIENDS=['민지','도윤','서연','하준','지우'];
-function invList(){
-  const sent=save.inv[dKey]||[];
-  $('invList').innerHTML=FRIENDS.map(f=>{const s=sent.indexOf(f)>=0;return '<li><span class="av">'+f[0]+'</span><span class="nm">'+f+'</span><button data-f="'+f+'"'+(s?' disabled':'')+'>'+(s?'보냄':'보내기')+'</button></li>';}).join('');
-}
-$('ncInv').addEventListener('click',()=>{
-  TTLog.ev('invite_open');
-  if(JBNet.Toss.real&&JBNet.Toss.inviteOk()){
-    JBNet.Toss.invite(()=>{const n=save.inv[dKey]=save.inv[dKey]||[];if(n.length>=JBNet.cfg.inviteDailyMax){toast('오늘 초대 보상은 다 받았어');return;}n.push('toss');persist();gain(1,'초대');},
-      d=>TTLog.ev('invite_close',{sent:d&&d.sentRewardsCount||0,reason:d&&d.closeReason||d&&d.error||''}));
-    return;
-  }
-  invList();$('invite').classList.add('show');});
-$('invClose').addEventListener('click',()=>$('invite').classList.remove('show'));
-$('invList').addEventListener('click',e=>{
-  const b=e.target.closest('button[data-f]');if(!b||b.disabled)return;
-  (save.inv[dKey]=save.inv[dKey]||[]).push(b.dataset.f);persist();invList();gain(1,b.dataset.f+' 초대');
-});
-$('bCoin0').addEventListener('click',()=>{save.coin={n:0,t:Date.now(),u:(save.coin.u||0)};stamp();persist();coinUI();toast('COIN 0');});
-$('bCoinF').addEventListener('click',()=>{save.coin={n:MAXC,t:Date.now(),u:(save.coin.u||0)};stamp();save.inv={};persist();coinUI();toast('COIN 5');});
+function openLife(){lifeUI();$('nolife').classList.add('show');}
+function closeAll(){['nolife','setting','quit'].forEach(id=>$(id).classList.remove('show'));}
+$('nlWait').addEventListener('click',()=>{pending=null;closeAll();if(scr==='game')menu();});
+$('bLife0').addEventListener('click',()=>{save.life={n:0,t:Date.now(),u:(save.life.u||0)};stamp();persist();lifeUI();toast('LIFE 0');});
+$('bLifeF').addEventListener('click',()=>{save.life={n:LMAX,t:Date.now(),u:(save.life.u||0)};stamp();persist();lifeUI();toast('LIFE '+LMAX);});
 let coinAt=0;
 /* clear screen */
 function showClear(){
@@ -475,7 +455,7 @@ function showClear(){
   $('cBonus').textContent='+'+sc.bonus;
   $('cBest').textContent=save.score[sk]||sc.total;
   $('cmeta').textContent='MISS '+deaths;
-  $('cnew').hidden=!(bestScore&&pb!=null);$('cCoin').hidden=!daily&&cur+1<FREE;
+  $('cnew').hidden=!(bestScore&&pb!=null);$('cLife').hidden=!daily&&!costs(cur+1);
   $('bNext').hidden=daily;$('bShare').hidden=!daily;
   autoAt=daily?0:performance.now()+AUTO_MS;$('bNext').textContent='NEXT';
   if(!daily)autoT=setTimeout(()=>{if(scr==='clear')next();},AUTO_MS);
@@ -837,10 +817,10 @@ function handle(s,pa,live){
     else if(e==='die'){
       const y=Math.min(s.y,s.H-0.4);
       burst(pa,s.x,y,14,{c:PC.V,sp:6,s:0.1,l:0.8,gr:16,up:3});burst(pa,s.x,y,8,{c:PC.r,sp:5,s:0.1,l:0.6});
-      if(live){flash=1;shake=8;deadT=0.6;TTLog.ev('stage_fail',{stage:cur<0?0:cur+1,t:+s.t.toFixed(2),reason:s.y>s.H?'fall':'bomb',speed:spd(),row:+Math.max(0,Math.min(1,s.pk||0)).toFixed(2),got:s.got,total:s.stars.length,blue:s.blueN||0,ring:s.ringN||0,hid:s.hidGot||0,hidN:s.hidN||0});}
+      if(live){flash=1;shake=8;deadT=0.6;if(costs(cur))loseLife(s.y>s.H?'fall':'bomb',cur<0?0:cur+1);TTLog.ev('stage_fail',{stage:cur<0?0:cur+1,t:+s.t.toFixed(2),reason:s.y>s.H?'fall':'bomb',speed:spd(),row:+Math.max(0,Math.min(1,s.pk||0)).toFixed(2),got:s.got,total:s.stars.length,blue:s.blueN||0,ring:s.ringN||0,hid:s.hidGot||0,hidN:s.hidN||0});}
     }else if(e==='win'){
       burst(pa,s.x,s.y,18,{c:PC.E,sp:5,s:0.1,l:0.7});burst(pa,s.x,s.y,10,{c:PC.Y,sp:4,s:0.09,l:0.6});
-      if(live){winT=0.6;shake=Math.max(shake,2);}
+      if(live){winT=0.6;shake=Math.max(shake,2);if(save.att){att=null;save.att=null;persist();}}
     }
   }
   s.ev.length=0;
@@ -902,10 +882,10 @@ function tick(ts){
       acc+=dt*SPD[spd()];
       while(acc>=DT){if(d!==rec.dir){rec.d.push([rec.ticks,d]);rec.dir=d;}TT.step(st,DT,d);rec.ticks++;acc-=DT;if(!st.play)break;}
       st.pk=Math.max(st.pk||0,(st.def.dir<0?st.W-st.x:st.x)/st.W);
-      if(st.started)$('hint').style.opacity=0;
+      if(st.started){$('hint').style.opacity=0;armAttempt();}
     }else acc=0;
     handle(st,parts,true);animVis(st,dt);moveCam(st,dt);
-    if(deadT>0){deadT-=dt;if(deadT<=0){deaths++;retry();}}
+    if(deadT>0){deadT-=dt;if(deadT<=0){deaths++;afterMiss();}}
     if(winT>0){winT-=dt;if(winT<=0)showClear();}
     hud();
   }
@@ -914,7 +894,7 @@ function tick(ts){
   conf=conf.filter(p=>p.l>0&&p.y<H+20);
   if(cnt){cnt.t=Math.min(1,cnt.t+dt/0.7);const e=1-Math.pow(1-cnt.t,3);$('ctime').textContent=(cnt.to*e).toFixed(2);if(cnt.t>=1)cnt=null;}
   flash=Math.max(0,flash-dt*3.5);shake=shake*Math.pow(0.0008,dt);if(shake<0.2)shake=0;
-  if(ts-coinAt>250){coinAt=ts;coinUI();if(autoAt&&scr==='clear')$('bNext').textContent='NEXT '+Math.max(1,Math.ceil((autoAt-performance.now())/1000));}
+  if(ts-coinAt>250){coinAt=ts;lifeUI();if(autoAt&&scr==='clear')$('bNext').textContent='NEXT '+Math.max(1,Math.ceil((autoAt-performance.now())/1000));}
   draw(ts);
 }
 function draw(now){
@@ -937,7 +917,8 @@ function draw(now){
 function boot(data){
   if(JBNet.Toss.real)document.body.classList.add('toss');
   {const th=themeOf(curIdx());setTheme(th.w,th.p);}
-  resize();buildMenu();coinUI();
+  if(save.att){const a=save.att;loseLife('exit',a.s);}
+  resize();buildMenu();lifeUI();
   if(data&&data.scr==='game'&&typeof data.cur==='number'&&data.cur>=-1)start(data.cur);
   else home();
   requestAnimationFrame(frame);

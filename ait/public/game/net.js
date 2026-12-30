@@ -6,10 +6,10 @@ var JBNet=(function(){
   var CFG={
     apiBase:'',                          // e.g. https://jumpingball-api.<account>.workers.dev  (empty: no server, sample ranking)
     adGroupId:'TODO-AD_GROUP_ID',        // console: rewarded ad group id
-    inviteModuleId:'TODO-INVITE_MODULE_ID', // console: share reward module id (UUID)
-    inviteDailyMax:5,                    // coins from invites per day
-    appVersion:'0.9.5',
-    devTools:true                        // test buttons in settings (coins 0/5, next stage); off in the Toss app build
+    lifeMax:3,                           // lives you can hold
+    lifeMinutes:5,                       // minutes for one life to come back
+    appVersion:'0.9.6',
+    devTools:true                        // test buttons in settings (lives 0/full, next stage); off in the Toss app build
   };
   try{var o=window.JB_CONFIG;if(o)for(var k in o)CFG[k]=o[k];}catch(e){}
   // local testing only: ?api=http://127.0.0.1:8787 works on localhost or a file, never on a real host
@@ -33,9 +33,6 @@ var JBNet=(function(){
       return Promise.resolve().then(function(){return SDK.getUserKeyForGame();}).then(function(r){return r&&typeof r==='object'&&r.type==='HASH'?r.hash:null;},function(){return null;});
     },
     adOk:function(){return !!SDK&&idSet(CFG.adGroupId)&&sup(SDK.loadFullScreenAd)&&sup(SDK.showFullScreenAd);},
-    // the coin popup shows a way to get coins only where it works: in Toss once the console id is set, on the web the mock
-    adOn:function(){return Toss.real?Toss.adOk():true;},
-    inviteOn:function(){return Toss.real?Toss.inviteOk():true;},
     loadAd:function(){
       if(!Toss.adOk()||adReady||adLoading)return;adLoading=true;
       // a failed load is tried again later, 15 s then 30, 60, 120, and at most 4 times in a row
@@ -69,14 +66,6 @@ var JBNet=(function(){
     },
     close:function(){
       try{if(SDK&&SDK.Screen&&SDK.Screen.close)return SDK.Screen.close();if(SDK&&SDK.closeView)return SDK.closeView();}catch(e){}
-    },
-    inviteOk:function(){return !!SDK&&idSet(CFG.inviteModuleId)&&sup(SDK.contactsViral);},
-    /* Toss's share-reward sheet: onSent(data) for each friend it was sent to, onClose(data) at the end */
-    invite:function(onSent,onClose){
-      var off=null,closed=false;function close(d){if(closed)return;closed=true;try{off&&off();}catch(e){}onClose&&onClose(d||{});}
-      try{off=SDK.contactsViral({options:{moduleId:CFG.inviteModuleId},
-        onEvent:function(e){if(!e)return;if(e.type==='sendViral')onSent&&onSent(e.data||{});else if(e.type==='close')close(e.data);},
-        onError:function(err){close({error:String(err)});}});}catch(e){close({error:String(e)});}
     },
     /* one score per mini-app on Toss's leaderboard: the server's checked total */
     leaderboard:function(total){
