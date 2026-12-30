@@ -13,7 +13,8 @@ window.JBHooks=(function(){
     // back key: close a popup, pause a stage, or leave the pause menu; on the home screen the app handles it (exit)
     back:function(){try{
       var g=G();if(!g)return false;
-      if(['nocoin','invite','ad','setting'].some(shown)){g.closeAll();return true;}
+      if(shown('nolife')){var w=document.getElementById('nlWait');if(w)w.click();return true;}
+      if(shown('setting')){g.closeAll();return true;}
       if(g.scr==='game'||g.scr==='clear'){g.menu();return true;}
       if(g.scr==='menu'&&g.paused()){g.resume();return true;}
       return false;

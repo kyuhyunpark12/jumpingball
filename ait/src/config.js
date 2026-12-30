@@ -2,8 +2,8 @@
 export const JB_CONFIG = {
   apiBase: 'https://jumpingball-api.kyuhyun-park1203.workers.dev', // ranking server (deployed Dec 29; empty: sample ranking)
   adGroupId: 'TODO-AD_GROUP_ID',            // console: rewarded ad group id
-  inviteModuleId: 'TODO-INVITE_MODULE_ID',  // console: share reward module id
-  inviteDailyMax: 5,
-  appVersion: '0.9.5',
-  devTools: false,                          // hides the test buttons (coins 0/5, next stage)
+  lifeMax: 3,                               // lives you can hold
+  lifeMinutes: 5,                           // minutes for one life to come back
+  appVersion: '0.9.6',
+  devTools: false,                          // hides the test buttons (lives 0/full, next stage)
 };
